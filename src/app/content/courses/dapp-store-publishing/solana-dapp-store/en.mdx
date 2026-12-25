@@ -80,7 +80,7 @@ The Publisher Portal is the easiest way to submit your first app:
 For automated publishing or CI/CD pipelines, use the dapp-store CLI.
 
 ```shellscript
-# Check Node version - must be 18-21
+# Check Node version - must be 18 or later
 node --version
 
 # Create a directory for publishing
@@ -91,13 +91,15 @@ cd my-app-publishing
 npm init -y
 npm install --save-dev @solana-mobile/dapp-store-cli
 
-# Initialize config
-npx dapp-store init
+# Set your Publisher Portal API key
+export DAPP_STORE_API_KEY="your-api-key"
 ```
 
-This creates a `config.yaml` with the proper structure for your app metadata.
+Create the API key in the portal under [Settings > API Keys](https://publish.solanamobile.com/dashboard/settings/api-keys).
 
-You'll need a keypair with SOL for minting NFTs. You can use your existing wallet or generate a dedicated publishing keypair.
+The CLI submits versions of an app that already exists in the portal. Create your publisher profile and app there first.
+
+You'll also need the Solana CLI keypair file for your publisher wallet, with a small amount of SOL in it. Its address must match the publisher wallet connected in the portal, which you can check with `solana address --keypair /path/to/keypair.json`. The CLI uses it to sign the transaction that mints each Release NFT.
 
 <ArticleSection name="Preparing Your APK" id="preparing-your-apk" level="h2" />
 
@@ -205,31 +207,13 @@ mkdir -p assets/screenshots
 
 With everything prepared, let's create your Publisher identity.
 
-### Via Publisher Portal (Recommended)
+### Via Publisher Portal
 
 1. Go to [publish.solanamobile.com](https://publish.solanamobile.com)
 2. Sign up and complete KYC/KYB verification
 3. Connect your wallet (Phantom, Solflare, etc.)
 4. Fill out your publisher profile (name, website, contact)
 5. The portal handles NFT minting automatically
-
-### Via CLI
-
-```shellscript
-# Validate your config first
-npx dapp-store validate -k /path/to/keypair.json -b /path/to/android/build/tools
-
-# Create publisher NFT
-npx dapp-store create publisher -k /path/to/keypair.json
-```
-
-The CLI will:
-
-1. Upload your publisher icon to ArDrive (decentralized storage)
-2. Create the Publisher NFT metadata
-3. Mint the Publisher NFT to your wallet
-
-After minting, save your Publisher NFT address; you'll need it for creating apps.
 
 <ArticleSection name="Creating Your App NFT" id="creating-your-app-nft" level="h2" />
 
@@ -242,14 +226,7 @@ With your Publisher NFT created, you can now register your app.
 3. Upload your icon, banner, and screenshots
 4. Save the form
 
-### Via CLI
-
-```shellscript
-# Create app under your publisher
-npx dapp-store create app -k /path/to/keypair.json -u https://api.mainnet-beta.solana.com
-```
-
-The CLI validates that your app icon matches the icon in your APK, ensuring consistency.
+Approve the transaction in your wallet to mint your App NFT.
 
 ### App Categories
 
@@ -279,21 +256,16 @@ Finally, submit your actual APK as a Release NFT.
 ### Via CLI
 
 ```shellscript
-# Create and submit release
-npx dapp-store create release \
-  -k /path/to/keypair.json \
-  -b /path/to/android/build/tools \
-  -u https://api.mainnet-beta.solana.com
-
-# Final submission with required attestations
-npx dapp-store publish submit \
-  -k /path/to/keypair.json \
-  -u https://api.mainnet-beta.solana.com \
-  --requestor-is-authorized \
-  --complies-with-solana-dapp-store-policies
+# Submit a release for review
+npx dapp-store \
+  --apk-file /path/to/app-release.apk \
+  --keypair /path/to/keypair.json \
+  --whats-new "Initial release"
 ```
 
-The `--requestor-is-authorized` and `--complies-with-solana-dapp-store-policies` flags are legal attestations required for submission.
+The CLI reads your API key from `DAPP_STORE_API_KEY`. The portal matches the APK to your app by its package name, so you don't need to pass an app address.
+
+If your APK is already hosted, replace `--apk-file` with `--apk-url https://example.com/app-release.apk`.
 
 ### What happens during review?
 
@@ -324,11 +296,11 @@ When you release a new version, you mint a new Release NFT.
 # Build new APK with incremented version code
 ./gradlew assembleRelease
 
-# Submit new release
-npx dapp-store create release \
-  -k /path/to/keypair.json \
-  -b /path/to/android/build/tools \
-  -u https://api.mainnet-beta.solana.com
+# Submit the new version for review
+npx dapp-store \
+  --apk-file /path/to/app-release.apk \
+  --keypair /path/to/keypair.json \
+  --whats-new "Bug fixes and performance improvements"
 ```
 
 The previous version remains on-chain, but the dApp Store displays the latest release to users.
@@ -384,12 +356,9 @@ After your app is approved, you can verify it on-chain and monitor downloads.
 
 ### Verify on-chain
 
-Your App NFT is viewable on any Solana explorer:
+Your App NFT is viewable on any Solana explorer. In the Publisher Portal, open a release and copy the **App Collection** address from its on-chain details:
 
 ```shellscript
-# Get your app NFT address
-npx dapp-store list apps
-
 # View on Solscan
 open "https://solscan.io/token/YOUR_APP_NFT_ADDRESS"
 ```
